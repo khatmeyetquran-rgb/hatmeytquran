@@ -257,8 +257,9 @@ document.getElementById("loginBtn").addEventListener("click", async () => {
     }
 
     say("تم تسجيل الدخول بنجاح.");
-  } catch (error) {
-    say("تعذّر تسجيل الدخول. تأكد من البريد وكلمة المرور.", true);
+} catch (error) {
+  say("رمز الخطأ: " + error.code, true);
+  console.error(error);
   }
 });
 
