@@ -1,1 +1,347 @@
 
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ختمية القرآن الكريم</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      font-family: Tahoma, Arial, sans-serif;
+      background: #f5f3ed;
+      color: #26352d;
+    }
+    .container { max-width: 720px; margin: auto; }
+    header {
+      text-align: center;
+      background: #fff;
+      padding: 25px 15px;
+      border-radius: 16px;
+      margin-bottom: 18px;
+      border: 1px solid #e4dfd2;
+    }
+    h1 { color: #315b46; font-size: 25px; margin: 0 0 12px; }
+    #titleText { font-size: 18px; line-height: 1.8; }
+    .card {
+      background: white;
+      padding: 17px;
+      border-radius: 14px;
+      margin-bottom: 15px;
+      border: 1px solid #e8e4da;
+    }
+    input, button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 9px;
+      border-radius: 9px;
+      font-size: 15px;
+    }
+    input { border: 1px solid #ccc; }
+    button {
+      border: 0;
+      background: #315b46;
+      color: white;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .secondary { background: #777; }
+    .danger { background: #a33b36; }
+    .part {
+      background: white;
+      padding: 14px;
+      border-radius: 12px;
+      margin-bottom: 10px;
+      border: 1px solid #e4dfd2;
+    }
+    .part h3 { margin: 0 0 8px; color: #315b46; }
+    .status { font-size: 14px; line-height: 1.8; }
+    .free { color: #21834b; }
+    .reading { color: #b07820; }
+    .completed { color: #21834b; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .actions button { flex: 1; min-width: 110px; }
+    #message { text-align: center; margin: 12px 0; }
+    .hidden { display: none; }
+    .small { font-size: 13px; color: #666; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>ختمية القرآن الكريم</h1>
+    <div id="titleText">ختمية جديدة</div>
+  </header>
+
+  <section class="card">
+    <h3>حجز جزء من القرآن</h3>
+    <input id="participantName" maxlength="60"
+      placeholder="اكتب اسمك الكامل">
+    <p class="small">اختار جزءاً متاحاً من القائمة أدناه.</p>
+  </section>
+
+  <section class="card">
+    <h3>دخول المسؤول</h3>
+    <div id="adminLogin">
+      <input id="adminEmail" type="email" placeholder="البريد الإلكتروني">
+      <input id="adminPassword" type="password" placeholder="كلمة المرور">
+      <button id="loginBtn">دخول المسؤول</button>
+    </div>
+    <div id="adminPanel" class="hidden">
+      <p class="free">أنت داخل بحساب المسؤول.</p>
+      <input id="newTitle" maxlength="180"
+        placeholder="اكتب عنوان الختمية أو عن روح مين">
+      <button id="saveTitle">حفظ العنوان</button>
+      <button id="logoutBtn" class="secondary">تسجيل الخروج</button>
+    </div>
+  </section>
+
+  <div id="message"></div>
+  <h3>أجزاء القرآن الكريم</h3>
+  <div id="partsList">جاري تحميل الأجزاء...</div>
+
+</div>
+
+<script type="module">
+  import { initializeApp }
+    from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+
+  import {
+    getDatabase, ref, onValue, set, update, remove
+  } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+  import {
+    getAuth, signInAnonymously, signInWithEmailAndPassword,
+    signOut, onAuthStateChanged
+  } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCMkQ7NtxkGnuBuJQnIvw5lgK2qbAFQbk",
+    authDomain: "khatmetquran2027.firebaseapp.com",
+    databaseURL: "https://khatmetquran2027-default-rtdb.firebaseio.com",
+    projectId: "khatmetquran2027",
+    storageBucket: "khatmetquran2027.firebasestorage.app",
+    messagingSenderId: "613369163466",
+    appId: "1:613369163466:web:167374e5b28965a4558e33"
+  };
+
+  const ADMIN_UID = "VvTcr3irwrhEK1Z7QcWF9CmC1aA3";
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+  const auth = getAuth(app);
+
+  const partsRef = ref(db, "parts");
+  const titleRef = ref(db, "settings/title");
+
+  const list = document.getElementById("partsList");
+  const message = document.getElementById("message");
+  const loginBox = document.getElementById("adminLogin");
+  const adminPanel = document.getElementById("adminPanel");
+
+  let currentUser = null;
+  let partsData = {};
+
+  function say(text, error = false) {
+    message.textContent = text;
+    message.style.color = error ? "#a33b36" : "#21834b";
+  }
+
+  function isAdmin() {
+    return currentUser && currentUser.uid === ADMIN_UID;
+  }
+
+  onAuthStateChanged(auth, async user => {
+    currentUser = user;
+
+    if (!user) {
+      try {
+        await signInAnonymously(auth);
+      } catch (error) {
+        say("تعذّر الاتصال: " + error.message, true);
+      }
+      return;
+    }
+
+    loginBox.classList.toggle("hidden", isAdmin());
+    adminPanel.classList.toggle("hidden", !isAdmin());
+    renderParts();
+  });
+
+  document.getElementById("loginBtn").addEventListener("click", async () => {
+    const email = document.getElementById("adminEmail").value.trim();
+    const password = document.getElementById("adminPassword").value;
+
+    if (!email || !password) {
+      say("اكتب البريد الإلكتروني وكلمة المرور.", true);
+      return;
+    }
+
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      say("تم تسجيل الدخول.");
+    } catch (error) {
+      say("تعذّر تسجيل الدخول. تأكد من البريد وكلمة المرور.", true);
+    }
+  });
+
+  document.getElementById("logoutBtn").addEventListener("click", async () => {
+    try {
+      await signOut(auth);
+      await signInAnonymously(auth);
+      say("تم تسجيل الخروج.");
+    } catch (error) {
+      say("تعذّر تسجيل الخروج.", true);
+    }
+  });
+
+  document.getElementById("saveTitle").addEventListener("click", async () => {
+    if (!isAdmin()) return;
+
+    const title = document.getElementById("newTitle").value.trim();
+    if (!title) {
+      say("اكتب عنوان الختمية أولاً.", true);
+      return;
+    }
+
+    try {
+      await set(titleRef, title);
+      say("تم حفظ عنوان الختمية.");
+    } catch (error) {
+      say("تعذّر حفظ العنوان.", true);
+    }
+  });
+
+  onValue(titleRef, snapshot => {
+    const title = snapshot.val() || "ختمية جديدة";
+    document.getElementById("titleText").textContent = title;
+    document.getElementById("newTitle").value = title;
+  });
+
+  onValue(partsRef, snapshot => {
+    partsData = snapshot.val() || {};
+    renderParts();
+  }, error => {
+    say("تعذّر تحميل الأجزاء: " + error.message, true);
+  });
+
+  async function reservePart(number) {
+    if (!currentUser) return;
+
+    const name = document.getElementById("participantName").value.trim();
+
+    if (!name) {
+      say("اكتب اسمك قبل حجز الجزء.", true);
+      return;
+    }
+
+    try {
+      await set(ref(db, "parts/" + number), {
+        uid: currentUser.uid,
+        name: name,
+        status: "reading",
+        createdAt: Date.now()
+      });
+      say("تم حجز الجزء " + number + " بنجاح.");
+    } catch (error) {
+      say("هذا الجزء لم يعد متاحاً أو حدث خطأ. حدّث الصفحة.", true);
+    }
+  }
+
+  async function completePart(number) {
+    const part = partsData[number];
+    if (!part || !currentUser || part.uid !== currentUser.uid) return;
+
+    try {
+      await update(ref(db, "parts/" + number), {
+        status: "completed"
+      });
+      say("بارك الله فيك، تم تسجيل إتمام القراءة.");
+    } catch (error) {
+      say("تعذّر تحديث حالة الجزء.", true);
+    }
+  }
+
+  async function cancelPart(number) {
+    if (!isAdmin()) return;
+
+    if (!confirm("هل تريد إلغاء حجز هذا الجزء؟")) return;
+
+    try {
+      await remove(ref(db, "parts/" + number));
+      say("تم إلغاء الحجز.");
+    } catch (error) {
+      say("تعذّر إلغاء الحجز.", true);
+    }
+  }
+
+  function renderParts() {
+    if (!list) return;
+
+    list.replaceChildren();
+
+    for (let i = 1; i <= 30; i++) {
+      const part = partsData[i];
+      const card = document.createElement("div");
+      card.className = "part";
+
+      const heading = document.createElement("h3");
+      heading.textContent = "الجزء " + i;
+      card.appendChild(heading);
+
+      const status = document.createElement("div");
+      status.className = "status";
+
+      if (!part) {
+        status.textContent = "متاح للحجز";
+        status.classList.add("free");
+      } else {
+        status.textContent =
+          "الاسم: " + (part.name || "") + " — " +
+          (part.status === "completed" ? "تمت القراءة" : "قيد القراءة");
+
+        status.classList.add(
+          part.status === "completed" ? "completed" : "reading"
+        );
+      }
+
+      card.appendChild(status);
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+
+      if (!part) {
+        const reserve = document.createElement("button");
+        reserve.textContent = "حجز هذا الجزء";
+        reserve.disabled = !currentUser;
+        reserve.addEventListener("click", () => reservePart(i));
+        actions.appendChild(reserve);
+      } else {
+        if (currentUser && part.uid === currentUser.uid &&
+            part.status === "reading") {
+          const done = document.createElement("button");
+          done.textContent = "تمت القراءة";
+          done.addEventListener("click", () => completePart(i));
+          actions.appendChild(done);
+        }
+
+        if (isAdmin()) {
+          const cancel = document.createElement("button");
+          cancel.textContent = "إلغاء الحجز";
+          cancel.className = "danger";
+          cancel.addEventListener("click", () => cancelPart(i));
+          actions.appendChild(cancel);
+        }
+      }
+
+      card.appendChild(actions);
+      list.appendChild(card);
+    }
+  }
+</script>
+</body>
+</html>
+
