@@ -17,7 +17,10 @@ body {
   color: #26352d;
 }
 
-.container { max-width: 720px; margin: auto; }
+.container {
+  max-width: 720px;
+  margin: auto;
+}
 
 header {
   text-align: center;
@@ -28,8 +31,18 @@ header {
   border: 1px solid #e4dfd2;
 }
 
-h1 { color: #315b46; font-size: 25px; margin: 0 0 12px; }
-#titleText { font-size: 18px; line-height: 1.8; }
+h1 {
+  color: #315b46;
+  font-size: 25px;
+  margin: 0 0 12px;
+}
+
+#titleText {
+  font-size: 18px;
+  line-height: 1.9;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 
 .card {
   background: white;
@@ -39,7 +52,7 @@ h1 { color: #315b46; font-size: 25px; margin: 0 0 12px; }
   border: 1px solid #e8e4da;
 }
 
-input, button {
+input, textarea, button {
   width: 100%;
   padding: 12px;
   margin-top: 9px;
@@ -47,7 +60,16 @@ input, button {
   font-size: 15px;
 }
 
-input { border: 1px solid #ccc; }
+input, textarea {
+  border: 1px solid #ccc;
+  font-family: Tahoma, Arial, sans-serif;
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.8;
+  min-height: 130px;
+}
 
 button {
   border: 0;
@@ -56,7 +78,11 @@ button {
   cursor: pointer;
 }
 
-button:disabled { opacity: .5; cursor: not-allowed; }
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
 .secondary { background: #777; }
 .danger { background: #a33b36; }
 
@@ -99,19 +125,25 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 .actions button {
   width: 100%;
-  min-width: 0;
   padding: 9px 4px;
   font-size: 12px;
   margin-top: 7px;
 }
 
-#message { text-align: center; margin: 12px 0; }
+#message {
+  text-align: center;
+  margin: 12px 0;
+}
+
 .hidden { display: none !important; }
 
 #adminLoginSection { display: none; }
 body.admin-mode #adminLoginSection { display: block; }
 
-.small { font-size: 13px; color: #666; }
+.small {
+  font-size: 13px;
+  color: #666;
+}
 
 @media (min-width: 600px) {
   #partsList {
@@ -140,21 +172,26 @@ body.admin-mode #adminLoginSection { display: block; }
   <h3>دخول المسؤول</h3>
 
   <div id="adminLogin">
-    <input id="adminEmail" type="email" placeholder="البريد الإلكتروني">
-    <input id="adminPassword" type="password" placeholder="كلمة المرور">
+    <input id="adminEmail" type="email"
+      placeholder="البريد الإلكتروني">
+    <input id="adminPassword" type="password"
+      placeholder="كلمة المرور">
     <button id="loginBtn">دخول المسؤول</button>
   </div>
 
   <div id="adminPanel" class="hidden">
     <p class="free">أنت داخل بحساب المسؤول.</p>
-    <input id="newTitle" maxlength="180"
-      placeholder="اكتب عنوان الختمية أو عن روح مين">
+
+    <textarea id="newTitle" maxlength="1000" rows="6"
+      placeholder="اكتب عنوان الختمية أو عن روح مين، ويمكنك النزول إلى سطر جديد"></textarea>
+
     <button id="saveTitle">حفظ العنوان</button>
     <button id="logoutBtn" class="secondary">تسجيل الخروج</button>
   </div>
 </section>
 
 <div id="message"></div>
+
 <h3>أجزاء القرآن الكريم</h3>
 <div id="partsList">جاري تحميل الأجزاء...</div>
 
@@ -219,6 +256,7 @@ function isAdmin() {
   return currentUser && currentUser.uid === ADMIN_UID;
 }
 
+/* تسجيل الدخول التلقائي للمشاركين */
 onAuthStateChanged(auth, async user => {
   currentUser = user;
 
@@ -237,6 +275,7 @@ onAuthStateChanged(auth, async user => {
   renderParts();
 });
 
+/* دخول المسؤول */
 document.getElementById("loginBtn").addEventListener("click", async () => {
   const email = document.getElementById("adminEmail").value.trim();
   const password = document.getElementById("adminPassword").value;
@@ -247,7 +286,9 @@ document.getElementById("loginBtn").addEventListener("click", async () => {
   }
 
   try {
-    const result = await signInWithEmailAndPassword(auth, email, password);
+    const result = await signInWithEmailAndPassword(
+      auth, email, password
+    );
 
     if (result.user.uid !== ADMIN_UID) {
       await signOut(auth);
@@ -257,12 +298,12 @@ document.getElementById("loginBtn").addEventListener("click", async () => {
     }
 
     say("تم تسجيل الدخول بنجاح.");
-} catch (error) {
-  say("رمز الخطأ: " + error.code, true);
-  console.error(error);
+  } catch (error) {
+    say("تعذّر تسجيل الدخول: " + error.code, true);
   }
 });
 
+/* تسجيل خروج المسؤول */
 document.getElementById("logoutBtn").addEventListener("click", async () => {
   try {
     await signOut(auth);
@@ -273,6 +314,7 @@ document.getElementById("logoutBtn").addEventListener("click", async () => {
   }
 });
 
+/* تعديل عنوان الختمية */
 document.getElementById("saveTitle").addEventListener("click", async () => {
   if (!isAdmin()) return;
 
@@ -287,16 +329,19 @@ document.getElementById("saveTitle").addEventListener("click", async () => {
     await set(titleRef, title);
     say("تم حفظ عنوان الختمية.");
   } catch (error) {
-    say("تعذّر حفظ العنوان.", true);
+    say("تعذّر حفظ العنوان: " + error.message, true);
   }
 });
 
+/* تحديث العنوان عند الجميع مع الحفاظ على الأسطر */
 onValue(titleRef, snapshot => {
   const title = snapshot.val() || "ختمية جديدة";
+
   document.getElementById("titleText").textContent = title;
   document.getElementById("newTitle").value = title;
 });
 
+/* تحديث الأجزاء مباشرة */
 onValue(partsRef, snapshot => {
   partsData = snapshot.val() || {};
   renderParts();
@@ -304,6 +349,7 @@ onValue(partsRef, snapshot => {
   say("تعذّر تحميل الأجزاء: " + error.message, true);
 });
 
+/* حجز جزء */
 async function reservePart(number) {
   if (!currentUser) return;
 
@@ -328,6 +374,7 @@ async function reservePart(number) {
   }
 }
 
+/* إتمام القراءة */
 async function completePart(number) {
   const part = partsData[number];
 
@@ -344,6 +391,7 @@ async function completePart(number) {
   }
 }
 
+/* إلغاء الحجز للمسؤول فقط */
 async function cancelPart(number) {
   if (!isAdmin()) return;
 
@@ -357,6 +405,7 @@ async function cancelPart(number) {
   }
 }
 
+/* عرض الأجزاء الثلاثين */
 function renderParts() {
   if (!list) return;
 
