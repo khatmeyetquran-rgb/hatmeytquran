@@ -31,7 +31,7 @@ header {
 h1 { color: #315b46; font-size: 25px; margin: 0 0 12px; }
 #titleText { font-size: 18px; line-height: 1.8; }
 
-.card, .part {
+.card {
   background: white;
   padding: 17px;
   border-radius: 14px;
@@ -60,22 +60,64 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .secondary { background: #777; }
 .danger { background: #a33b36; }
 
-.part h3 { margin: 0 0 8px; color: #315b46; }
-.status { font-size: 14px; line-height: 1.8; }
+#partsList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.part {
+  background: white;
+  padding: 11px 8px;
+  border-radius: 12px;
+  margin: 0;
+  border: 1px solid #e8e4da;
+  min-width: 0;
+  text-align: center;
+}
+
+.part h3 {
+  margin: 0 0 8px;
+  color: #315b46;
+  font-size: 15px;
+}
+
+.status {
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
 .free, .completed { color: #21834b; }
 .reading { color: #b07820; }
 
-.actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.actions button { flex: 1; min-width: 110px; }
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.actions button {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 4px;
+  font-size: 12px;
+  margin-top: 7px;
+}
 
 #message { text-align: center; margin: 12px 0; }
 .hidden { display: none !important; }
 
-/* خانة المسؤول مخفية دائماً إلا عبر الرابط الخاص */
 #adminLoginSection { display: none; }
 body.admin-mode #adminLoginSection { display: block; }
 
 .small { font-size: 13px; color: #666; }
+
+@media (min-width: 600px) {
+  #partsList {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 </style>
 </head>
 
@@ -91,10 +133,9 @@ body.admin-mode #adminLoginSection { display: block; }
   <h3>حجز جزء من القرآن</h3>
   <input id="participantName" maxlength="60"
     placeholder="اكتب اسمك الكامل">
-  <p class="small">اختار جزءاً متاحاً من القائمة أدناه.</p>
+  <p class="small">اختار جزءاً متاحاً من المربعات أدناه.</p>
 </section>
 
-<!-- قسم المسؤول لا يظهر إلا عبر الرابط الخاص -->
 <section class="card" id="adminLoginSection">
   <h3>دخول المسؤول</h3>
 
@@ -132,7 +173,6 @@ import {
   signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
-/* إعدادات Firebase */
 const firebaseConfig = {
   apiKey: "AIzaSyCMkCQ7NtxkGnuBuJQnIvw5lgK2qbAFQbk",
   authDomain: "khatmetquran2027.firebaseapp.com",
@@ -143,7 +183,6 @@ const firebaseConfig = {
   appId: "1:613369163466:web:167374e5b28965a4558e33"
 };
 
-/* حساب المسؤول */
 const ADMIN_UID = "VvTcr3irwrhEK1Z7QcWF9CmC1aA3";
 
 const app = initializeApp(firebaseConfig);
@@ -161,7 +200,6 @@ const adminPanel = document.getElementById("adminPanel");
 let currentUser = null;
 let partsData = {};
 
-/* إظهار قسم المسؤول فقط عند فتح الرابط الخاص */
 function checkAdminLink() {
   document.body.classList.toggle(
     "admin-mode",
@@ -181,7 +219,6 @@ function isAdmin() {
   return currentUser && currentUser.uid === ADMIN_UID;
 }
 
-/* تسجيل الدخول التلقائي للمشاركين */
 onAuthStateChanged(auth, async user => {
   currentUser = user;
 
@@ -200,7 +237,6 @@ onAuthStateChanged(auth, async user => {
   renderParts();
 });
 
-/* دخول المسؤول */
 document.getElementById("loginBtn").addEventListener("click", async () => {
   const email = document.getElementById("adminEmail").value.trim();
   const password = document.getElementById("adminPassword").value;
@@ -211,14 +247,21 @@ document.getElementById("loginBtn").addEventListener("click", async () => {
   }
 
   try {
-    await signInWithEmailAndPassword(auth, email, password);
-    say("تم تسجيل الدخول.");
+    const result = await signInWithEmailAndPassword(auth, email, password);
+
+    if (result.user.uid !== ADMIN_UID) {
+      await signOut(auth);
+      await signInAnonymously(auth);
+      say("هذا الحساب ليس حساب المسؤول.", true);
+      return;
+    }
+
+    say("تم تسجيل الدخول بنجاح.");
   } catch (error) {
     say("تعذّر تسجيل الدخول. تأكد من البريد وكلمة المرور.", true);
   }
 });
 
-/* تسجيل خروج المسؤول */
 document.getElementById("logoutBtn").addEventListener("click", async () => {
   try {
     await signOut(auth);
@@ -229,7 +272,6 @@ document.getElementById("logoutBtn").addEventListener("click", async () => {
   }
 });
 
-/* تعديل عنوان الختمية */
 document.getElementById("saveTitle").addEventListener("click", async () => {
   if (!isAdmin()) return;
 
@@ -248,14 +290,12 @@ document.getElementById("saveTitle").addEventListener("click", async () => {
   }
 });
 
-/* تحديث العنوان مباشرة للجميع */
 onValue(titleRef, snapshot => {
   const title = snapshot.val() || "ختمية جديدة";
   document.getElementById("titleText").textContent = title;
   document.getElementById("newTitle").value = title;
 });
 
-/* تحديث الأجزاء مباشرة */
 onValue(partsRef, snapshot => {
   partsData = snapshot.val() || {};
   renderParts();
@@ -263,7 +303,6 @@ onValue(partsRef, snapshot => {
   say("تعذّر تحميل الأجزاء: " + error.message, true);
 });
 
-/* حجز جزء */
 async function reservePart(number) {
   if (!currentUser) return;
 
@@ -288,7 +327,6 @@ async function reservePart(number) {
   }
 }
 
-/* إتمام القراءة */
 async function completePart(number) {
   const part = partsData[number];
 
@@ -305,7 +343,6 @@ async function completePart(number) {
   }
 }
 
-/* إلغاء الحجز للمسؤول فقط */
 async function cancelPart(number) {
   if (!isAdmin()) return;
 
@@ -319,7 +356,6 @@ async function cancelPart(number) {
   }
 }
 
-/* عرض الأجزاء الثلاثين */
 function renderParts() {
   if (!list) return;
 
@@ -357,7 +393,7 @@ function renderParts() {
 
     if (!part) {
       const reserve = document.createElement("button");
-      reserve.textContent = "حجز هذا الجزء";
+      reserve.textContent = "حجز الجزء";
       reserve.disabled = !currentUser;
       reserve.addEventListener("click", () => reservePart(i));
       actions.appendChild(reserve);
